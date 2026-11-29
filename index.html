@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Протез ноги — 3D модель</title>
+<title>Протезы — 3D модель</title>
 <style>
 :root{--bg:#f4f5f7;--fg:#1c1f24;--card:#fff;--mut:#6b7280;--acc:#2563eb;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--fg:#e8eaed;--card:#1e2229;--mut:#9aa3af;--acc:#60a5fa;color-scheme:dark}}
@@ -22,20 +22,38 @@ label{display:flex;justify-content:space-between;font-size:14px;margin-top:8px}
 input[type=range]{width:100%;accent-color:var(--acc)}
 button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:16px}
 button.sec{background:transparent;color:var(--fg);border:1px solid var(--mut);margin-top:8px}
+.tabs{display:flex;gap:8px}
+.tab{margin:0;width:50%;background:transparent;color:var(--fg);border:1px solid var(--mut)}
+.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-<h1>Протез ноги (выше колена)</h1>
+<h1>Протезы: нога и рука</h1>
 <p>Вращайте пальцем, приближайте щипком. Упрощённая модель по референсу.</p>
 </header>
 <div id="view"></div>
 <div class="panel">
+<div class="tabs"><button id="tleg" class="tab on">Нога</button><button id="thand" class="tab">Рука</button></div>
+<div id="gleg">
 <label><span>Колено</span><span id="kv">0°</span></label>
 <input id="knee" type="range" min="0" max="120" value="0">
 <label><span>Стопа (голеностоп)</span><span id="av">0°</span></label>
 <input id="ankle" type="range" min="-20" max="20" value="0">
 <button id="walk">Показать ходьбу</button>
+</div>
+<div id="ghand" hidden>
+<label><span>Локоть</span><span id="ev">0°</span></label>
+<input id="elb" type="range" min="0" max="120" value="0">
+<label><span>Запястье (поворот)</span><span id="wv">0°</span></label>
+<input id="wr" type="range" min="-90" max="90" value="0">
+<label><span>Пальцы (сжатие)</span><span id="fv">0%</span></label>
+<input id="fi" type="range" min="0" max="100" value="0">
+<label><span>Большой палец</span><span id="tv">0%</span></label>
+<input id="tm" type="range" min="0" max="100" value="0">
+<button id="grip">Показать хват</button>
+</div>
 <button id="lbl" class="sec">Подписи: вкл</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -99,25 +117,86 @@ sh.lineTo(-0.06,-0.04);sh.quadraticCurveTo(-0.13,-0.1,-0.12,-0.2);sh.quadraticCu
 const fg=new THREE.ExtrudeGeometry(sh,{depth:0.1,bevelEnabled:true,bevelThickness:0.04,bevelSize:0.03,bevelSegments:4,curveSegments:16});
 fg.translate(0,0,-0.05);const foot=new THREE.Mesh(fg,skin);foot.rotation.y=-Math.PI/2;ankle.add(foot);
 [[-0.075,0.04],[-0.04,0.03],[-0.005,0.028],[0.03,0.026],[0.063,0.024]].forEach(t=>{const s=add(new THREE.SphereGeometry(1,16,12),skin,[t[0],-0.22,0.42],ankle);s.scale.set(t[1],0.03,0.045)});
+// ---- hand ----
+const handRoot=new THREE.Group();scene.add(handRoot);handRoot.visible=false;
+const c2=document.createElement('canvas');c2.width=c2.height=64;const x2=c2.getContext('2d');
+x2.fillStyle='#4a4048';x2.fillRect(0,0,64,64);x2.strokeStyle='#d8d0d6';x2.lineWidth=1.5;
+for(let r=0;r<9;r++)for(let c=0;c<5;c++){const ox=c*16+(r%2?8:0),oy=r*8;x2.beginPath();x2.arc(ox,oy,8,0,Math.PI);x2.stroke()}
+const stex=new THREE.CanvasTexture(c2);stex.wrapS=stex.wrapT=THREE.RepeatWrapping;stex.repeat.set(5,2);
+const sleeve=new THREE.MeshStandardMaterial({map:stex,roughness:0.5,metalness:0.1,side:THREE.DoubleSide});
+const grey=M(0x33363c,0.3,0.55),silver=M(0xc9ced6,0.9,0.25);
+const seg=(par,len,r,mat)=>add(new THREE.CylinderGeometry(r,r*0.92,len,16),mat,[0,-len/2,0],par);
+const ball=(par,r,mat,y)=>add(new THREE.SphereGeometry(r,14,10),mat,[0,y||0,0],par);
+// upper cuff + elbow hinge
+add(new THREE.CylinderGeometry(0.15,0.13,0.5,32),carbon,[0,1.85,0],handRoot);
+add(new THREE.CylinderGeometry(0.155,0.155,0.04,32),steel,[0,2.1,0],handRoot);
+add(new THREE.BoxGeometry(0.34,0.06,0.1),steel,[0,1.58,0],handRoot);
+add(new THREE.CylinderGeometry(0.055,0.055,0.32,24),gold,[0,1.5,0],handRoot).rotation.z=Math.PI/2;
+const elbow=new THREE.Group();elbow.position.set(0,1.5,0);handRoot.add(elbow);
+// forearm socket
+const fp=[[0.075,-0.85],[0.085,-0.7],[0.105,-0.45],[0.12,-0.2],[0.125,-0.08]].map(p=>new THREE.Vector2(p[0],p[1]));
+add(new THREE.LatheGeometry(fp,36),sleeve,[0,0,0],elbow);
+add(new THREE.CylinderGeometry(0.125,0.125,0.03,32),carbon,[0,-0.07,0],elbow);
+add(new THREE.BoxGeometry(0.035,0.16,0.05),grey,[0.107,-0.5,0.03],elbow);
+add(new THREE.CylinderGeometry(0.016,0.016,0.012,16),gold,[0.126,-0.45,0.03],elbow).rotation.z=Math.PI/2;
+// wrist with ribbed ring
+const wrist=new THREE.Group();wrist.position.set(0,-0.85,0);elbow.add(wrist);
+add(new THREE.CylinderGeometry(0.09,0.09,0.07,32),grey,[0,-0.03,0],wrist);
+for(let i=0;i<16;i++){const an=i/16*Math.PI*2;const r=add(new THREE.BoxGeometry(0.022,0.06,0.02),grey,[0.094*Math.sin(an),-0.03,0.094*Math.cos(an)],wrist);r.rotation.y=an}
+// palm
+add(new THREE.BoxGeometry(0.2,0.22,0.075),grey,[0,-0.17,0],wrist);
+add(new THREE.CylinderGeometry(0.035,0.035,0.006,24),M(0x20232a,0.3,0.6),[0,-0.2,0.04],wrist).rotation.x=Math.PI/2;
+// fingers
+const fingers=[];
+function mkFinger(x,k){
+  const base=new THREE.Group();base.position.set(x,-0.28,0);wrist.add(base);
+  add(new THREE.CylinderGeometry(0.03,0.03,0.045,16),silver,[0,0,0],base).rotation.z=Math.PI/2;
+  const l1=0.13*k,l2=0.1*k,l3=0.085*k;
+  seg(base,l1,0.026,silver);
+  const j2=new THREE.Group();j2.position.y=-l1;base.add(j2);ball(j2,0.026,silver);seg(j2,l2,0.024,silver);
+  const j3=new THREE.Group();j3.position.y=-l2;j2.add(j3);ball(j3,0.023,silver);seg(j3,l3,0.022,grey);ball(j3,0.022,grey,-l3);
+  fingers.push({base,j2,j3});
+}
+[[-0.075,0.8],[-0.025,0.93],[0.025,1],[0.075,0.95]].forEach(f=>mkFinger(f[0],f[1]));
+// thumb
+const th=new THREE.Group();th.position.set(0.115,-0.12,0.015);wrist.add(th);
+ball(th,0.04,grey);seg(th,0.11,0.036,grey);
+const th2=new THREE.Group();th2.position.y=-0.11;th.add(th2);seg(th2,0.09,0.032,grey);ball(th2,0.032,grey,-0.09);
 // floor
 const grid=new THREE.GridHelper(6,12,0x888888,0xaaaaaa);grid.material.opacity=0.35;grid.material.transparent=true;scene.add(grid);
 
-const LB=[['Гильза (карбон)',root,[0.2,1.85,0.3]],['Вкладыш',root,[0,2.42,0.3]],['Коленный модуль',root,[0.1,1.16,0]],['Гидроцилиндр',knee,[0,-0.05,-0.16]],['Пилон (трубка)',knee,[0.04,-0.55,0]],['Голеностоп',ankle,[0.09,-0.04,0]],['Косметическая стопа',ankle,[0,-0.2,0.3]]];
-const lbs=LB.map(l=>{const o=new THREE.Object3D();o.position.set(...l[2]);l[1].add(o);const e=document.createElement('div');e.className='lb';e.textContent=l[0];box.appendChild(e);return{o,e}});
-const vv=new THREE.Vector3();let showL=true;
-function updL(){const w=box.clientWidth,h=box.clientHeight;lbs.forEach(l=>{l.o.getWorldPosition(vv);vv.project(cam);const x=(vv.x*0.5+0.5)*w,y=(-vv.y*0.5+0.5)*h;l.e.style.display=showL?'block':'none';l.e.style.transform='translate('+Math.max(2,Math.min(x-4,w-l.e.offsetWidth-4))+'px,'+(y-10)+'px)'})}
+const LBL={
+leg:[['Гильза (карбон)',root,[0.2,1.85,0.3]],['Вкладыш',root,[0,2.42,0.3]],['Коленный модуль',root,[0.1,1.16,0]],['Гидроцилиндр',knee,[0,-0.05,-0.16]],['Пилон (трубка)',knee,[0.04,-0.55,0]],['Голеностоп',ankle,[0.09,-0.04,0]],['Косметическая стопа',ankle,[0,-0.2,0.3]]],
+hand:[['Манжета плеча',handRoot,[0.15,1.9,0.12]],['Локтевой шарнир',handRoot,[0.17,1.5,0]],['Ложемент предплечья',elbow,[0.1,-0.25,0.1]],['Электроды',elbow,[0.13,-0.5,0.03]],['Запястье (поворот)',wrist,[0.1,-0.03,0.05]],['Ладонь',wrist,[0.1,-0.17,0.04]],['Пальцы',wrist,[0.075,-0.42,0.03]],['Большой палец',th,[0.04,-0.1,0.02]]]};
+const lbs=[];
+Object.keys(LBL).forEach(m=>LBL[m].forEach(l=>{const o=new THREE.Object3D();o.position.set(...l[2]);l[1].add(o);const e=document.createElement('div');e.className='lb';e.textContent=l[0];box.appendChild(e);lbs.push({o,e,m})}));
+const vv=new THREE.Vector3();let showL=true,mode='leg';
+function updL(){const w=box.clientWidth,h=box.clientHeight;lbs.forEach(l=>{const on=showL&&l.m===mode;l.e.style.display=on?'block':'none';if(!on)return;l.o.getWorldPosition(vv);vv.project(cam);const x=(vv.x*0.5+0.5)*w,y=(-vv.y*0.5+0.5)*h;l.e.style.transform='translate('+Math.max(2,Math.min(x-4,w-l.e.offsetWidth-4))+'px,'+(y-10)+'px)'})}
 document.getElementById('lbl').onclick=function(){showL=!showL;this.textContent='Подписи: '+(showL?'вкл':'выкл')};
-const k=document.getElementById('knee'),a=document.getElementById('ankle');
-const kv=document.getElementById('kv'),av=document.getElementById('av');
 const rad=d=>d*Math.PI/180;
+const $=id=>document.getElementById(id);
+const k=$('knee'),a=$('ankle'),kv=$('kv'),av=$('av'),el=$('elb'),wr=$('wr'),fi=$('fi'),tm=$('tm');
 function pose(kd,ad){knee.rotation.x=rad(kd);ankle.rotation.x=rad(ad);kv.textContent=Math.round(kd)+'°';av.textContent=Math.round(ad)+'°'}
-k.oninput=a.oninput=()=>{walking=false;btn.textContent='Показать ходьбу';pose(+k.value,+a.value)};
-let walking=false;const btn=document.getElementById('walk');
-btn.onclick=()=>{walking=!walking;btn.textContent=walking?'Остановить':'Показать ходьбу'};
+function poseHand(e,w,f,t){
+  elbow.rotation.x=-rad(e);wrist.rotation.y=rad(w);
+  const c=f/100;fingers.forEach(o=>{o.base.rotation.x=-rad(80*c);o.j2.rotation.x=-rad(95*c);o.j3.rotation.x=-rad(65*c)});
+  const d=t/100;th.rotation.x=-rad(50*d);th.rotation.z=rad(25-18*d);th2.rotation.x=-rad(55*d);
+  $('ev').textContent=Math.round(e)+'°';$('wv').textContent=Math.round(w)+'°';$('fv').textContent=Math.round(f)+'%';$('tv').textContent=Math.round(t)+'%';
+}
+let walking=false,gripping=false;const btn=$('walk'),gb=$('grip');
+function stop(){walking=gripping=false;btn.textContent='Показать ходьбу';gb.textContent='Показать хват'}
+k.oninput=a.oninput=()=>{stop();pose(+k.value,+a.value)};
+el.oninput=wr.oninput=fi.oninput=tm.oninput=()=>{stop();poseHand(+el.value,+wr.value,+fi.value,+tm.value)};
+btn.onclick=()=>{const w=!walking;stop();walking=w;btn.textContent=w?'Остановить':'Показать ходьбу'};
+gb.onclick=()=>{const g=!gripping;stop();gripping=g;gb.textContent=g?'Остановить':'Показать хват'};
+function setMode(m){mode=m;stop();root.visible=m==='leg';handRoot.visible=m==='hand';$('gleg').hidden=m!=='leg';$('ghand').hidden=m!=='hand';$('tleg').classList.toggle('on',m==='leg');$('thand').classList.toggle('on',m==='hand');ctl.target.set(0,m==='leg'?1.2:1.1,0)}
+$('tleg').onclick=()=>setMode('leg');$('thand').onclick=()=>setMode('hand');
 function size(){const w=box.clientWidth,h=box.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
-addEventListener('resize',size);size();pose(0,0);
+addEventListener('resize',size);size();pose(0,0);poseHand(0,0,0,0);
 function loop(t){
-  if(walking){const s=t/1000*4;const kd=35*(Math.sin(s)*0.5+0.5)+(Math.sin(s)>0?20*Math.sin(s):0);const ad=12*Math.sin(s+1);pose(kd,ad);k.value=kd;a.value=ad}
+  const s=t/1000*4;
+  if(walking){const kd=35*(Math.sin(s)*0.5+0.5)+(Math.sin(s)>0?20*Math.sin(s):0);const ad=12*Math.sin(s+1);pose(kd,ad);k.value=kd;a.value=ad}
+  if(gripping){const c=0.5+0.5*Math.sin(s*0.8);const e=35+25*c,w=30*Math.sin(s*0.4),f=100*c,tt=100*Math.max(0,Math.sin(s*0.8+0.6));poseHand(e,w,f,tt);el.value=e;wr.value=w;fi.value=f;tm.value=tt}
   ctl.update();ren.render(scene,cam);updL();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
