@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Протез ноги — 3D модель</title>
+<style>
+:root{--bg:#f4f5f7;--fg:#1c1f24;--card:#fff;--mut:#6b7280;--acc:#2563eb;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171c;--fg:#e8eaed;--card:#1e2229;--mut:#9aa3af;--acc:#60a5fa;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171c;--fg:#e8eaed;--card:#1e2229;--mut:#9aa3af;--acc:#60a5fa;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:14px 16px 6px}
+h1{font-size:20px;margin:0}
+p{margin:4px 0 0;color:var(--mut);font-size:14px}
+#view{position:relative;overflow:hidden;width:100%;height:55vh;min-height:300px;touch-action:none}
+.lb{position:absolute;left:0;top:0;padding:2px 8px 2px 14px;font-size:12px;background:var(--card);color:var(--fg);border-radius:10px;pointer-events:none;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.lb::before{content:"";position:absolute;left:4px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--acc)}
+#view canvas{display:block}
+.panel{background:var(--card);margin:0 12px 12px;padding:12px 14px;border-radius:14px}
+label{display:flex;justify-content:space-between;font-size:14px;margin-top:8px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:16px}
+button.sec{background:transparent;color:var(--fg);border:1px solid var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+<h1>Протез ноги (выше колена)</h1>
+<p>Вращайте пальцем, приближайте щипком. Упрощённая модель по референсу.</p>
+</header>
+<div id="view"></div>
+<div class="panel">
+<label><span>Колено</span><span id="kv">0°</span></label>
+<input id="knee" type="range" min="0" max="120" value="0">
+<label><span>Стопа (голеностоп)</span><span id="av">0°</span></label>
+<input id="ankle" type="range" min="-20" max="20" value="0">
+<button id="walk">Показать ходьбу</button>
+<button id="lbl" class="sec">Подписи: вкл</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const box=document.getElementById('view');
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,1,0.1,100);
+cam.position.set(3.8,2.2,3.8);
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+box.appendChild(ren.domElement);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);
+ctl.target.set(0,1.2,0);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.52;
+scene.add(new THREE.HemisphereLight(0xffffff,0x778899,1.1));
+const dl=new THREE.DirectionalLight(0xffffff,0.8);dl.position.set(3,5,4);scene.add(dl);const dl2=new THREE.DirectionalLight(0xffffff,0.5);dl2.position.set(-4,2,-3);scene.add(dl2);
+
+
+const M=(c,m=0.6,r=0.35)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const add=(g,m,p,parent)=>{const o=new THREE.Mesh(g,m);o.position.set(...p);parent.add(o);return o};
+// carbon-fibre texture
+const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');
+cx.fillStyle='#15181d';cx.fillRect(0,0,64,64);
+for(let i=0;i<8;i++)for(let j=0;j<8;j++){cx.fillStyle=(i+j)%2?'#2b3038':'#1c2026';cx.fillRect(i*8,j*8,8,8);cx.strokeStyle='#3a414c';cx.lineWidth=1;cx.beginPath();cx.moveTo(i*8,j*8+((i+j)%2?0:8));cx.lineTo(i*8+8,j*8+((i+j)%2?8:0));cx.stroke()}
+const tex=new THREE.CanvasTexture(cv);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(10,5);
+const carbon=new THREE.MeshPhysicalMaterial({map:tex,metalness:0.35,roughness:0.35,clearcoat:1,clearcoatRoughness:0.15,side:THREE.DoubleSide});
+const liner=new THREE.MeshStandardMaterial({color:0xe6e9ee,roughness:0.6,side:THREE.DoubleSide});
+const steel=M(0xc4ccd6,0.85,0.25),gold=M(0xc9a66b,0.85,0.3),dark=M(0x1b1e23,0.4,0.5),skin=M(0xe2b78d,0,0.7);
+
+const root=new THREE.Group();scene.add(root);
+// socket (anatomical oval shell)
+const prof=[[0.09,0],[0.115,0.08],[0.15,0.3],[0.185,0.55],[0.21,0.8],[0.225,0.98],[0.235,1.04]].map(p=>new THREE.Vector2(p[0],p[1]));
+const sock=add(new THREE.LatheGeometry(prof,48),carbon,[0,1.3,0],root);sock.scale.set(1,1,1.22);
+const inner=add(new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p.x*0.93,p.y+(p.y>0.9?0.06:0))),48),liner,[0,1.3,0],root);inner.scale.set(1,1,1.22);
+const rim=add(new THREE.TorusGeometry(0.23,0.018,12,48),liner,[0,2.4,0],root);rim.rotation.x=Math.PI/2;rim.scale.set(1,1.22,1);
+// white lateral window
+const win=add(new THREE.CylinderGeometry(0.2,0.2,0.4,24,1,true,-0.6,1.2),liner,[0,1.95,0],root);win.scale.set(1.03,1,1.26);
+// socket adapter + knee upper block
+add(new THREE.CylinderGeometry(0.075,0.075,0.05,24),steel,[0,1.27,0],root);
+add(new THREE.BoxGeometry(0.16,0.12,0.22),gold,[0,1.18,0],root);
+const kc=add(new THREE.CylinderGeometry(0.095,0.095,0.2,32),gold,[0,1.1,0],root);kc.rotation.z=Math.PI/2;
+add(new THREE.CylinderGeometry(0.04,0.04,0.23,24),dark,[0,1.1,0],root).rotation.z=Math.PI/2;
+// knee (rotating lower part)
+const knee=new THREE.Group();knee.position.set(0,1.1,0);root.add(knee);
+add(new THREE.BoxGeometry(0.14,0.2,0.17),gold,[0,-0.1,0],knee);
+const hyd=add(new THREE.CylinderGeometry(0.028,0.028,0.34,16),steel,[0,-0.1,-0.12],knee);hyd.rotation.x=-0.12;
+add(new THREE.CylinderGeometry(0.05,0.05,0.1,16),dark,[0,-0.28,0],knee);
+// pylon with clamps
+add(new THREE.CylinderGeometry(0.036,0.036,0.52,24),steel,[0,-0.54,0],knee);
+add(new THREE.CylinderGeometry(0.052,0.052,0.05,24),dark,[0,-0.3,0],knee);
+add(new THREE.CylinderGeometry(0.052,0.052,0.05,24),dark,[0,-0.78,0],knee);
+// ankle
+const ankle=new THREE.Group();ankle.position.set(0,-0.85,0);knee.add(ankle);
+add(new THREE.BoxGeometry(0.08,0.05,0.08),dark,[0,-0.01,0],ankle);
+const aj=add(new THREE.CylinderGeometry(0.035,0.035,0.17,20),steel,[0,-0.04,0],ankle);aj.rotation.z=Math.PI/2;
+// cosmetic foot
+const sh=new THREE.Shape();
+sh.moveTo(-0.06,-0.25);sh.lineTo(0.3,-0.25);sh.quadraticCurveTo(0.42,-0.25,0.43,-0.2);
+sh.quadraticCurveTo(0.42,-0.15,0.3,-0.13);sh.quadraticCurveTo(0.17,-0.11,0.1,-0.04);
+sh.lineTo(-0.06,-0.04);sh.quadraticCurveTo(-0.13,-0.1,-0.12,-0.2);sh.quadraticCurveTo(-0.11,-0.25,-0.06,-0.25);
+const fg=new THREE.ExtrudeGeometry(sh,{depth:0.1,bevelEnabled:true,bevelThickness:0.04,bevelSize:0.03,bevelSegments:4,curveSegments:16});
+fg.translate(0,0,-0.05);const foot=new THREE.Mesh(fg,skin);foot.rotation.y=-Math.PI/2;ankle.add(foot);
+[[-0.075,0.04],[-0.04,0.03],[-0.005,0.028],[0.03,0.026],[0.063,0.024]].forEach(t=>{const s=add(new THREE.SphereGeometry(1,16,12),skin,[t[0],-0.22,0.42],ankle);s.scale.set(t[1],0.03,0.045)});
+// floor
+const grid=new THREE.GridHelper(6,12,0x888888,0xaaaaaa);grid.material.opacity=0.35;grid.material.transparent=true;scene.add(grid);
+
+const LB=[['Гильза (карбон)',root,[0.2,1.85,0.3]],['Вкладыш',root,[0,2.42,0.3]],['Коленный модуль',root,[0.1,1.16,0]],['Гидроцилиндр',knee,[0,-0.05,-0.16]],['Пилон (трубка)',knee,[0.04,-0.55,0]],['Голеностоп',ankle,[0.09,-0.04,0]],['Косметическая стопа',ankle,[0,-0.2,0.3]]];
+const lbs=LB.map(l=>{const o=new THREE.Object3D();o.position.set(...l[2]);l[1].add(o);const e=document.createElement('div');e.className='lb';e.textContent=l[0];box.appendChild(e);return{o,e}});
+const vv=new THREE.Vector3();let showL=true;
+function updL(){const w=box.clientWidth,h=box.clientHeight;lbs.forEach(l=>{l.o.getWorldPosition(vv);vv.project(cam);const x=(vv.x*0.5+0.5)*w,y=(-vv.y*0.5+0.5)*h;l.e.style.display=showL?'block':'none';l.e.style.transform='translate('+Math.max(2,Math.min(x-4,w-l.e.offsetWidth-4))+'px,'+(y-10)+'px)'})}
+document.getElementById('lbl').onclick=function(){showL=!showL;this.textContent='Подписи: '+(showL?'вкл':'выкл')};
+const k=document.getElementById('knee'),a=document.getElementById('ankle');
+const kv=document.getElementById('kv'),av=document.getElementById('av');
+const rad=d=>d*Math.PI/180;
+function pose(kd,ad){knee.rotation.x=rad(kd);ankle.rotation.x=rad(ad);kv.textContent=Math.round(kd)+'°';av.textContent=Math.round(ad)+'°'}
+k.oninput=a.oninput=()=>{walking=false;btn.textContent='Показать ходьбу';pose(+k.value,+a.value)};
+let walking=false;const btn=document.getElementById('walk');
+btn.onclick=()=>{walking=!walking;btn.textContent=walking?'Остановить':'Показать ходьбу'};
+function size(){const w=box.clientWidth,h=box.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();pose(0,0);
+function loop(t){
+  if(walking){const s=t/1000*4;const kd=35*(Math.sin(s)*0.5+0.5)+(Math.sin(s)>0?20*Math.sin(s):0);const ad=12*Math.sin(s+1);pose(kd,ad);k.value=kd;a.value=ad}
+  ctl.update();ren.render(scene,cam);updL();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
